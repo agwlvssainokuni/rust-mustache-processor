@@ -24,8 +24,8 @@ use std::process::ExitCode;
 use args::CliArgsError;
 use data_loader::DataLoaderError;
 use io::IoError;
-use mustache_processor::partial::DirectoryPartialResolver;
 use mustache_processor::Mustache;
+use mustache_processor::partial::DirectoryPartialResolver;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum CliError {

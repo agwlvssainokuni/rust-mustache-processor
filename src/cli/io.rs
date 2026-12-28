@@ -119,9 +119,7 @@ pub(crate) fn resolve_partials_dir(args: &CliArgs, source: &TemplateSource) -> P
             .parent()
             .map(Path::to_path_buf)
             .unwrap_or_else(|| PathBuf::from(".")),
-        TemplateSource::Stdin => {
-            std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
-        }
+        TemplateSource::Stdin => std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
     }
 }
 

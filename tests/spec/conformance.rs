@@ -152,19 +152,14 @@ fn lambdas() {
     use mustache_processor::value::Map;
 
     let cases: Vec<(&str, &str, &str, Value)> = vec![
-        (
-            "Interpolation",
-            "Hello, {{lambda}}!",
-            "Hello, world!",
-            {
-                let mut m = Map::new();
-                m.insert(
-                    "lambda",
-                    Value::Lambda(Rc::new(|_: &str| "world".to_string())),
-                );
-                Value::Map(m)
-            },
-        ),
+        ("Interpolation", "Hello, {{lambda}}!", "Hello, world!", {
+            let mut m = Map::new();
+            m.insert(
+                "lambda",
+                Value::Lambda(Rc::new(|_: &str| "world".to_string())),
+            );
+            Value::Map(m)
+        }),
         (
             "Interpolation - Expansion",
             "Hello, {{lambda}}!",
@@ -212,36 +207,26 @@ fn lambdas() {
                 Value::Map(m)
             },
         ),
-        (
-            "Escaping",
-            "<{{lambda}}{{{lambda}}}",
-            "<&gt;>",
-            {
-                let mut m = Map::new();
-                m.insert("lambda", Value::Lambda(Rc::new(|_: &str| ">".to_string())));
-                Value::Map(m)
-            },
-        ),
-        (
-            "Section",
-            "<{{#lambda}}{{x}}{{/lambda}}>",
-            "<yes>",
-            {
-                let mut m = Map::new();
-                m.insert("x", Value::String("Error!".to_string()));
-                m.insert(
-                    "lambda",
-                    Value::Lambda(Rc::new(|text: &str| {
-                        if text == "{{x}}" {
-                            "yes".to_string()
-                        } else {
-                            "no".to_string()
-                        }
-                    })),
-                );
-                Value::Map(m)
-            },
-        ),
+        ("Escaping", "<{{lambda}}{{{lambda}}}", "<&gt;>", {
+            let mut m = Map::new();
+            m.insert("lambda", Value::Lambda(Rc::new(|_: &str| ">".to_string())));
+            Value::Map(m)
+        }),
+        ("Section", "<{{#lambda}}{{x}}{{/lambda}}>", "<yes>", {
+            let mut m = Map::new();
+            m.insert("x", Value::String("Error!".to_string()));
+            m.insert(
+                "lambda",
+                Value::Lambda(Rc::new(|text: &str| {
+                    if text == "{{x}}" {
+                        "yes".to_string()
+                    } else {
+                        "no".to_string()
+                    }
+                })),
+            );
+            Value::Map(m)
+        }),
         (
             "Section - Expansion",
             "<{{#lambda}}-{{/lambda}}>",

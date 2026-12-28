@@ -59,7 +59,10 @@ impl fmt::Display for CliArgsError {
                 "cannot read both template and data from stdin (specify --data <file>)"
             ),
             CliArgsError::InvalidFormat { value } => {
-                write!(f, "invalid data format '{value}' (expected 'json' or 'yaml')")
+                write!(
+                    f,
+                    "invalid data format '{value}' (expected 'json' or 'yaml')"
+                )
             }
         }
     }

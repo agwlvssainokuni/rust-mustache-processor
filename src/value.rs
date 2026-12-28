@@ -160,10 +160,7 @@ impl Map {
 
     /// キーに対応する値への参照を返す。
     pub fn get(&self, key: &str) -> Option<&Value> {
-        self.entries
-            .iter()
-            .find(|(k, _)| k == key)
-            .map(|(_, v)| v)
+        self.entries.iter().find(|(k, _)| k == key).map(|(_, v)| v)
     }
 
     /// 挿入順序でキーと値のペアを走査するイテレータを返す。

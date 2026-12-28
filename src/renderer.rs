@@ -479,15 +479,16 @@ fn render_parent(
         indent_source(&content, indent)
     };
 
-    let parent_nodes = crate::parser::parse(&indented_content).map_err(|parse_err| RenderError {
-        kind: RenderErrorKind::PartialParseError {
-            name: name.to_string(),
-            message: parse_err.message.clone(),
-        },
-        line: parse_err.line,
-        column: parse_err.column,
-        message: format!("failed to parse parent '{name}': {}", parse_err.message),
-    })?;
+    let parent_nodes =
+        crate::parser::parse(&indented_content).map_err(|parse_err| RenderError {
+            kind: RenderErrorKind::PartialParseError {
+                name: name.to_string(),
+                message: parse_err.message.clone(),
+            },
+            line: parse_err.line,
+            column: parse_err.column,
+            message: format!("failed to parse parent '{name}': {}", parse_err.message),
+        })?;
 
     // 自身のchildren（Node::Blockのみ）からオーバーライドマップを構築し、
     // オーバーライド・スタックにpushする。事前の木一括置換は行わず、親の木を
@@ -531,7 +532,10 @@ fn render_block(
 ) -> Result<(), RenderError> {
     let (name, children, pos) = match node {
         Node::Block {
-            name, children, pos, ..
+            name,
+            children,
+            pos,
+            ..
         } => (name, children, *pos),
         _ => unreachable!("render_block called with a non-Block node"),
     };
@@ -560,7 +564,10 @@ fn render_block(
         },
         line: parse_err.line,
         column: parse_err.column,
-        message: format!("failed to parse block override '{name}': {}", parse_err.message),
+        message: format!(
+            "failed to parse block override '{name}': {}",
+            parse_err.message
+        ),
     })?;
 
     // 自己参照的なオーバーライドによる無限再帰を防止する。
@@ -591,7 +598,12 @@ fn dedent_block(block: &Node) -> String {
             close_clears_start,
             close_clears_end,
             ..
-        } => (raw, *open_clears_end, *close_clears_start, *close_clears_end),
+        } => (
+            raw,
+            *open_clears_end,
+            *close_clears_start,
+            *close_clears_end,
+        ),
         _ => unreachable!("dedent_block called with a non-Block node"),
     };
 
@@ -735,9 +747,7 @@ fn enter_depth(state: &mut RenderState, pos: SourcePosition) -> Result<(), Rende
     state.depth += 1;
     if state.depth > MAX_NESTING_DEPTH {
         return Err(mk_render_error(
-            RenderErrorKind::MaxNestingDepthExceeded {
-                depth: state.depth,
-            },
+            RenderErrorKind::MaxNestingDepthExceeded { depth: state.depth },
             pos,
         ));
     }
@@ -832,7 +842,10 @@ mod tests {
     #[test]
     fn undefined_variable_strict_errors() {
         let err = render("[{{missing}}]", &Value::Map(Map::new()), true).unwrap_err();
-        assert!(matches!(err.kind, RenderErrorKind::UndefinedVariable { .. }));
+        assert!(matches!(
+            err.kind,
+            RenderErrorKind::UndefinedVariable { .. }
+        ));
     }
 
     #[test]
@@ -926,7 +939,12 @@ mod tests {
 
     #[test]
     fn inverted_section_renders_when_falsy() {
-        let out = render("[{{^missing}}x{{/missing}}]", &Value::Map(Map::new()), false).unwrap();
+        let out = render(
+            "[{{^missing}}x{{/missing}}]",
+            &Value::Map(Map::new()),
+            false,
+        )
+        .unwrap();
         assert_eq!(out, "[x]");
     }
 
@@ -948,25 +966,15 @@ mod tests {
     #[test]
     fn partial_missing_renders_empty_by_default() {
         // 公式spec準拠（Failed Lookup）: 未解決のパーシャルはデフォルトで空文字列。
-        let out = render_with_resolver(
-            "[{{> p}}]",
-            &Value::Map(Map::new()),
-            false,
-            &NoopResolver,
-        )
-        .unwrap();
+        let out = render_with_resolver("[{{> p}}]", &Value::Map(Map::new()), false, &NoopResolver)
+            .unwrap();
         assert_eq!(out, "[]");
     }
 
     #[test]
     fn partial_missing_errors_in_strict_mode() {
-        let err = render_with_resolver(
-            "{{> p}}",
-            &Value::Map(Map::new()),
-            true,
-            &NoopResolver,
-        )
-        .unwrap_err();
+        let err = render_with_resolver("{{> p}}", &Value::Map(Map::new()), true, &NoopResolver)
+            .unwrap_err();
         assert!(matches!(err.kind, RenderErrorKind::PartialNotFound { .. }));
     }
 
@@ -976,13 +984,8 @@ mod tests {
         resolver.insert("p", "Hello, {{name}}!");
         let mut data = Map::new();
         data.insert("name", Value::String("World".to_string()));
-        let out = render_with_resolver(
-            "{{> p}}",
-            &Value::Map(data),
-            false,
-            &MapResolver(resolver),
-        )
-        .unwrap();
+        let out = render_with_resolver("{{> p}}", &Value::Map(data), false, &MapResolver(resolver))
+            .unwrap();
         assert_eq!(out, "Hello, World!");
     }
 
@@ -1133,12 +1136,7 @@ mod tests {
         a.insert("b", Value::Map(b));
         let mut root = Map::new();
         root.insert("a", Value::Map(a));
-        let out = render(
-            "{{#a.b.c.d}}Here{{/a.b.c.d}}",
-            &Value::Map(root),
-            false,
-        )
-        .unwrap();
+        let out = render("{{#a.b.c.d}}Here{{/a.b.c.d}}", &Value::Map(root), false).unwrap();
         assert_eq!(out, "Here");
     }
 
@@ -1301,7 +1299,12 @@ mod tests {
     #[test]
     fn standalone_block_renders_default_content_outside_parent() {
         // {{<parent}}の外で単独評価されたブロックはデフォルト内容を表示する。
-        let out = render("{{$title}}Default{{/title}}", &Value::Map(Map::new()), false).unwrap();
+        let out = render(
+            "{{$title}}Default{{/title}}",
+            &Value::Map(Map::new()),
+            false,
+        )
+        .unwrap();
         assert_eq!(out, "Default");
     }
 

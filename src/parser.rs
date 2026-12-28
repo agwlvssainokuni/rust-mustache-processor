@@ -32,19 +32,38 @@ pub(crate) fn parse(template: &str) -> Result<Vec<Node>, ParseError> {
 }
 
 enum ParsedTag {
-    Variable { name: String, escape: bool },
-    SectionStart { name: String },
-    Inverted { name: String },
+    Variable {
+        name: String,
+        escape: bool,
+    },
+    SectionStart {
+        name: String,
+    },
+    Inverted {
+        name: String,
+    },
     /// セクション・テンプレート継承（Parent/Block）いずれの終了タグも兼ねる
     /// （`{{/name}}`という同一構文で、どの種別を閉じるかはスタック側で判定するため）。
-    SectionEnd { name: String },
-    Partial { name: String, dynamic: bool },
+    SectionEnd {
+        name: String,
+    },
+    Partial {
+        name: String,
+        dynamic: bool,
+    },
     /// `{{<parent}}`（テンプレート継承、`~inheritance`対応）。
-    ParentStart { name: String },
+    ParentStart {
+        name: String,
+    },
     /// `{{$block}}`（テンプレート継承のブロック、`~inheritance`対応）。
-    BlockStart { name: String },
+    BlockStart {
+        name: String,
+    },
     Comment,
-    DelimChange { open: String, close: String },
+    DelimChange {
+        open: String,
+        close: String,
+    },
 }
 
 impl ParsedTag {
@@ -594,7 +613,13 @@ fn scan_tag(
                 if name.is_empty() {
                     return Err(ParseErrorKind::EmptyTagName);
                 }
-                Ok((tag_end, ParsedTag::Variable { name, escape: false }))
+                Ok((
+                    tag_end,
+                    ParsedTag::Variable {
+                        name,
+                        escape: false,
+                    },
+                ))
             }
         };
     }
@@ -751,7 +776,12 @@ mod tests {
         let nodes = parse_ok("{{#a}}{{#b}}x{{/b}}{{/a}}");
         assert_eq!(nodes.len(), 1);
         match &nodes[0] {
-            Node::Section { name, children, inverted, .. } => {
+            Node::Section {
+                name,
+                children,
+                inverted,
+                ..
+            } => {
                 assert_eq!(name, "a");
                 assert!(!inverted);
                 assert_eq!(children.len(), 1);

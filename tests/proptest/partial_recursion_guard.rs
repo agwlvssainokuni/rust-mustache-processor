@@ -18,10 +18,10 @@
 //! 無限再帰・スタックオーバーフローせず、有限時間で`MaxNestingDepthExceeded`を
 //! 返すことを検証する（循環検出ではなく深度ガードが安全装置）。
 
+use mustache_processor::Mustache;
 use mustache_processor::error::Error;
 use mustache_processor::partial::PartialResolver;
 use mustache_processor::value::{Map, Value};
-use mustache_processor::Mustache;
 use proptest::prelude::*;
 
 struct AlwaysSelfResolver;
