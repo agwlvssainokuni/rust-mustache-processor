@@ -72,8 +72,9 @@ impl From<mustache_processor::error::Error> for CliError {
     }
 }
 
-/// 中核ロジック。テンプレートを指定順にパース・レンダリングし、結果を連結する
-/// （BR-5.1〜BR-5.3, BR-6.1: process-then-cat、Atomic Output Buffering）。
+/// 中核ロジック。テンプレートを指定順にパース・レンダリングし、結果を連結する。
+/// 途中でエラーになった場合に部分的な出力を残さないよう、全件の処理が成功してから
+/// 一括で出力する。
 fn run_inner(argv: &[String]) -> Result<(), CliError> {
     let args = args::parse_args(argv)?;
 
@@ -97,8 +98,8 @@ fn run_inner(argv: &[String]) -> Result<(), CliError> {
     Ok(())
 }
 
-/// `component-methods.md`が要求する公開シグネチャ。`run_inner`の薄いラッパー
-/// （BR-7.1〜BR-7.3、NFR Design パターン1: Result-based Core Logic）。
+/// CLIのエントリーポイント。`run_inner`の薄いラッパーで、結果を終了コードに変換する
+/// （成功時は0、失敗時はエラーメッセージを標準エラー出力に表示して1）。
 pub(crate) fn run(argv: &[String]) -> ExitCode {
     match run_inner(argv) {
         Ok(()) => ExitCode::from(0),

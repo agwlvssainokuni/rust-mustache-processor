@@ -60,7 +60,7 @@ impl fmt::Display for IoError {
 
 impl std::error::Error for IoError {}
 
-/// テンプレートを指定順に読み込む（BR-2.1〜BR-2.3）。
+/// テンプレートを指定順に読み込む。
 pub(crate) fn read_templates(args: &CliArgs) -> Result<Vec<LoadedTemplate>, IoError> {
     if args.template_stdin {
         let mut content = String::new();
@@ -108,7 +108,7 @@ pub(crate) fn read_data(args: &CliArgs) -> Result<String, IoError> {
     }
 }
 
-/// パーシャルディレクトリを解決する（BR-4.1〜BR-4.3）。
+/// パーシャルディレクトリを解決する。
 pub(crate) fn resolve_partials_dir(args: &CliArgs, source: &TemplateSource) -> PathBuf {
     if let Some(dir) = &args.partials_dir {
         return dir.clone();

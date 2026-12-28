@@ -99,19 +99,19 @@ struct RawArgs {
     format: Option<String>,
 }
 
-/// コマンドライン引数を解析する（BR-1.1〜BR-1.8）。
+/// コマンドライン引数を解析する。
 pub(crate) fn parse_args(argv: &[String]) -> Result<CliArgs, CliArgsError> {
     let raw = RawArgs::try_parse_from(argv).map_err(|e| CliArgsError::Clap(e.to_string()))?;
 
-    // BR-1.2: 位置引数と--template-stdinは同時指定不可。
+    // 位置引数と--template-stdinは同時指定不可。
     if raw.template_stdin && !raw.templates.is_empty() {
         return Err(CliArgsError::TemplateAndStdinConflict);
     }
-    // BR-1.3: いずれも指定されない場合はエラー。
+    // いずれも指定されない場合はエラー。
     if !raw.template_stdin && raw.templates.is_empty() {
         return Err(CliArgsError::NoTemplateSpecified);
     }
-    // BR-1.5: --template-stdinかつ--data未指定は、テンプレート・データ双方が
+    // --template-stdinかつ--data未指定は、テンプレート・データ双方が
     // 標準入力を要求するため矛盾する。
     if raw.template_stdin && raw.data.is_none() {
         return Err(CliArgsError::TemplateStdinAndDataStdinConflict);

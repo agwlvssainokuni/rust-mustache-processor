@@ -42,7 +42,7 @@ fn run_module(module: &str) {
 /// `names`に列挙したテストケース名だけを対象とする（`only_listed=true`）か、
 /// それら以外の全ケースを対象とする（`only_listed=false`）かを選んで実行する。
 ///
-/// `~inheritance`のように、既知の制限（BR-10.7）で一部ケースのみ未準拠のモジュールを、
+/// `~inheritance`のように、既知の制限で一部ケースのみ未準拠のモジュールを、
 /// 「合格分」と「既知の制限分」の2つのテスト関数に分けるために使う。
 fn run_module_filtered(module: &str, names: &[&str], only_listed: bool) {
     let path = fixtures_dir().join(format!("{module}.json"));
@@ -127,7 +127,7 @@ fn sections() {
 #[test]
 fn inheritance() {
     // ~inheritance.jsonのテストデータは通常のJSON値のみで、コード実行を伴わないため
-    // 既存のrun_moduleでそのまま検証できる。BR-10.7（ブロック再インデント処理）の
+    // 既存のrun_moduleでそのまま検証できる。ブロック再インデント処理の
     // 実装により、27ケース全てが公式spec準拠であることを検証する（v0.2.1）。
     run_module("~inheritance");
 }
@@ -198,7 +198,7 @@ fn lambdas() {
             "{{lambda}} == {{{lambda}}} == {{lambda}}",
             "1 == 2 == 3",
             {
-                // BR-9.3b: 参照の都度呼び出されキャッシュされないことを検証する。
+                // 参照の都度呼び出されキャッシュされないことを検証する。
                 let counter = Cell::new(0);
                 let mut m = Map::new();
                 m.insert(
@@ -300,7 +300,7 @@ fn lambdas() {
             {
                 let mut m = Map::new();
                 m.insert("static", Value::String("static".to_string()));
-                // BR-9.5: 逆セクションのラムダは呼び出されないはず。誤って呼び出された場合に
+                // 逆セクションのラムダは呼び出されないはず。誤って呼び出された場合に
                 // 検出できるよう、判別可能な文字列を返すダミー実装にする。
                 m.insert(
                     "lambda",

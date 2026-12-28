@@ -12,8 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! `business-logic-model.md`のTestable Properties（PBT-01）に基づく
-//! プロパティベーステストのエントリーポイント。
+//! 公開APIに対するプロパティベーステストのエントリーポイント。
 
 mod array_repeat;
 mod block_default_matches_partial;

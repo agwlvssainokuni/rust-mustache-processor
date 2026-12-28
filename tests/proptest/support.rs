@@ -44,7 +44,7 @@ pub fn arb_value() -> impl Strategy<Value = Value> {
     })
 }
 
-/// `renderer.rs`のBR-1.1エスケープ規則の逆変換（テスト検証専用）。
+/// `renderer.rs`のHTMLエスケープ規則の逆変換（テスト検証専用）。
 pub fn unescape_html(s: &str) -> String {
     s.replace("&lt;", "<")
         .replace("&gt;", ">")

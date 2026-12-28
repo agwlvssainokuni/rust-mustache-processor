@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! JSON/YAMLデータのパースとcore-engineの`Value`への変換（DataLoader）。
+//! JSON/YAMLデータのパースとライブラリの`Value`への変換（DataLoader）。
 
 use std::fmt;
 use std::path::Path;
@@ -52,12 +52,11 @@ impl fmt::Display for DataLoaderError {
 
 impl std::error::Error for DataLoaderError {}
 
-/// データ形式を判定する（BR-3.1〜BR-3.3）: `--format`最優先、次にデータファイルの拡張子。
+/// データ形式を判定する: `--format`最優先、次にデータファイルの拡張子。
 ///
-/// `component-methods.md`の概要シグネチャ`detect_format(args: &CliArgs) -> ...`は、
-/// `CliArgs`が本モジュールの`DataFormat`型に依存するため、そのまま`&CliArgs`を
-/// 引数に取ると`args`⇄`data_loader`の循環モジュール依存が生じる。判定に必要な
-/// フィールドのみを引数に取る形に詳細化した（Code Generation時の補正）。
+/// `CliArgs`が本モジュールの`DataFormat`型に依存しており、`&CliArgs`を引数に取ると
+/// `args`⇄`data_loader`の循環モジュール依存が生じるため、判定に必要なフィールドのみを
+/// 引数に取る。
 pub(crate) fn detect_format(
     explicit_format: Option<DataFormat>,
     data_path: Option<&Path>,
@@ -78,7 +77,7 @@ pub(crate) fn detect_format(
     }
 }
 
-/// データ文字列を指定形式でパースし、core-engineの`Value`へ変換する（BR-3.4）。
+/// データ文字列を指定形式でパースし、ライブラリの`Value`へ変換する。
 pub(crate) fn load(raw: &str, format: DataFormat) -> Result<Value, DataLoaderError> {
     match format {
         DataFormat::Json => {
@@ -193,9 +192,9 @@ mod tests {
         ));
     }
 
-    // PBT-01（business-logic-model.md, cli）: DataLoaderはcliバイナリ内部（pub(crate)）の
-    // ため、tests/proptest/（外部統合テスト、公開APIのみアクセス可）からは検証できない。
-    // data_loader.rs自身のユニットテストとしてproptestを実装する（Code Generation時の補正）。
+    // DataLoaderはcliバイナリ内部（pub(crate)）のため、tests/proptest/（外部統合テスト、
+    // 公開APIのみアクセス可）からは検証できない。そのため、data_loader.rs自身のユニット
+    // テストとしてproptestを実装する。
     mod properties {
         use super::*;
         use proptest::prelude::*;

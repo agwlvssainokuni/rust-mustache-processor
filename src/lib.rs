@@ -82,7 +82,7 @@ impl Mustache {
         self
     }
 
-    /// 未定義変数をエラーにするstrictモードを設定する（FR-7）。
+    /// 未定義変数をエラーにするstrictモードを設定する。
     pub fn with_strict(mut self, strict: bool) -> Self {
         self.strict = strict;
         self

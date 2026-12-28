@@ -22,25 +22,25 @@ use crate::error::{ParseError, RenderError, RenderErrorKind};
 use crate::partial::PartialResolver;
 use crate::value::Value;
 
-/// セクション・パーシャルの再帰ネストの最大深度（NFR Design Q2）。
+/// セクション・パーシャルの再帰ネストの最大深度。
 pub(crate) const MAX_NESTING_DEPTH: usize = 100;
 
-/// レンダリング全体で共有・更新される内部状態（NFR Design Q1）。
+/// レンダリング全体で共有・更新される内部状態。
 ///
 /// パーシャルの再帰は名前チェーン追跡による循環検出ではなく、`depth`の上限
-/// （`MAX_NESTING_DEPTH`）のみで安全性を担保する（Step8で発見した設計補正、後述）。
+/// （`MAX_NESTING_DEPTH`）のみで安全性を担保する。データに応じて自然終端する同名パーシャルの
+/// 自己再帰は、公式spec上も正当なパターンのため。
 pub(crate) struct RenderState<'a> {
     context_stack: Vec<&'a Value>,
     depth: usize,
     strict: bool,
-    /// テンプレート継承のブロックオーバーライド・スタック（v0.2.0、fixture精査で追加。
-    /// v0.2.1でBR-10.7のため値の型を`Vec<Node>`から`Node`に変更 — 再インデント処理に
-    /// `raw`・clearance情報が必要なため）。
+    /// テンプレート継承のブロックオーバーライド・スタック。再インデント処理に
+    /// `raw`・clearance情報が必要なため、値には`Node::Block`そのものを保持する。
     /// `{{<parent}}`を解決するたびに、その直下の`Node::Block`から得たオーバーライドを
     /// フレームとしてpushする。多段継承（親がさらに別の親を継承する場合）で、最も外側の
     /// 呼び出し元（スタックの先頭）のオーバーライドが、途中の階層を経ても常に優先される
     /// ことを保証するため、実効オーバーライドはスタックを外側から順に検索して求める
-    /// （BR-10.5、"Recursion"フィクスチャで発見）。
+    /// （公式specの`~inheritance`、"Recursion"ケース）。
     block_overrides: Vec<HashMap<String, Node>>,
 }
 
@@ -113,10 +113,10 @@ pub(crate) fn render_nodes(
 ///
 /// - `.`（暗黙のイテレータ）は、コンテキストスタックの最上位（現在のコンテキスト自体）を返す
 /// - `.`を含む名前（例: `a.b.c`）はドット区切りのパスとして扱う。最初のセグメントのみ
-///   コンテキストスタックを探索し（BR-4.1/BR-4.2）、以降のセグメントは直前で解決した値への
+///   コンテキストスタックを探索し、以降のセグメントは直前で解決した値への
 ///   直接のキー参照として辿る（同名のフラットキー、例: データ中の`"a.b"`というキー自体は
 ///   絶対に参照しない）
-/// - それ以外は単一キーとしてコンテキストスタックを探索する（BR-4.1/BR-4.2）
+/// - それ以外は単一キーとしてコンテキストスタックを探索する
 fn resolve<'a>(state: &RenderState<'a>, name: &str) -> Option<&'a Value> {
     if name == "." {
         return state.context_stack.last().copied();
@@ -131,7 +131,7 @@ fn resolve<'a>(state: &RenderState<'a>, name: &str) -> Option<&'a Value> {
     Some(current)
 }
 
-/// コンテキストスタックを最も内側から探索し、単一キーに対応する値を返す（BR-4.1/BR-4.2）。
+/// コンテキストスタックを最も内側から探索し、単一キーに対応する値を返す。
 fn resolve_single<'a>(state: &RenderState<'a>, name: &str) -> Option<&'a Value> {
     for ctx in state.context_stack.iter().rev() {
         if let Some(v) = ctx.get(name) {
@@ -151,7 +151,7 @@ fn render_variable(
 ) -> Result<(), RenderError> {
     match resolve(state, name) {
         None => {
-            // BR-1.9: strictモードOFF（既定）なら空文字として継続。
+            // strictモードOFF（既定）なら空文字として継続。
             if state.strict {
                 return Err(mk_render_error(
                     RenderErrorKind::UndefinedVariable {
@@ -177,7 +177,7 @@ fn render_variable(
     Ok(())
 }
 
-/// ラムダのインターポレーション文脈での呼び出し（BR-9.1〜BR-9.4）。
+/// ラムダのインターポレーション文脈での呼び出し。
 fn render_lambda_interpolation(
     f: &Rc<dyn Fn(&str) -> String>,
     escape: bool,
@@ -186,10 +186,10 @@ fn render_lambda_interpolation(
     partial_resolver: Option<&dyn PartialResolver>,
     out: &mut String,
 ) -> Result<(), RenderError> {
-    // BR-9.2: インターポレーション文脈では空文字列を引数として呼び出す。
-    // BR-9.3b: 参照の都度呼び出す（キャッシュしない）。
+    // インターポレーション文脈では空文字列を引数として呼び出す。
+    // 参照の都度呼び出す（キャッシュしない）。
     let result = f("");
-    // BR-9.3: インターポレーション文脈は常にデフォルトデリミタで再パースする
+    // インターポレーション文脈は常にデフォルトデリミタで再パースする
     // （crate::parser::parseは常にデフォルトデリミタから開始するため、そのまま利用できる）。
     let nodes = crate::parser::parse(&result).map_err(|e| lambda_parse_error(pos, &e))?;
     let mut rendered = String::new();
@@ -197,7 +197,7 @@ fn render_lambda_interpolation(
     let render_result = render_nodes(&nodes, state, partial_resolver, &mut rendered);
     state.depth -= 1;
     render_result?;
-    // BR-9.4: 通常の変数展開と同じエスケープ規則を適用する。
+    // 通常の変数展開と同じエスケープ規則を適用する。
     if escape {
         push_escaped(out, &rendered);
     } else {
@@ -220,7 +220,7 @@ fn lambda_parse_error(pos: SourcePosition, parse_err: &ParseError) -> RenderErro
     }
 }
 
-/// 値の文字列化（BR-1.3〜BR-1.8）。
+/// 値の文字列化。
 fn stringify(value: &Value) -> String {
     match value {
         Value::Null => String::new(),
@@ -235,8 +235,8 @@ fn stringify(value: &Value) -> String {
         Value::Float(f) => stringify_float(*f),
         Value::String(s) => s.clone(),
         Value::Array(_) | Value::Map(_) => String::new(),
-        // BR-9.1: Value::Lambdaはこの関数に到達する前に呼び出し元でインターセプトされる
-        // 設計であり、ここに到達することはない（Step 5で実装）。
+        // Value::Lambdaはこの関数に到達する前に呼び出し元でインターセプトされる
+        // 設計であり、ここに到達することはない。
         Value::Lambda(_) => unreachable!("Value::Lambda must be intercepted before stringify"),
     }
 }
@@ -260,7 +260,7 @@ fn stringify_float(f: f64) -> String {
     }
 }
 
-/// HTMLエスケープ（BR-1.1）。
+/// HTMLエスケープ。
 fn push_escaped(out: &mut String, s: &str) {
     for ch in s.chars() {
         match ch {
@@ -288,8 +288,8 @@ fn render_section(
     out: &mut String,
 ) -> Result<(), RenderError> {
     let value = resolve(state, name);
-    // BR-2.5: 未定義キーは単に偽として扱う（strictモードでもエラーにならない）。
-    // BR-9.5: ラムダは常にtruthy（is_truthyがtrueを返すため、逆セクションでは
+    // 未定義キーは単に偽として扱う（strictモードでもエラーにならない）。
+    // ラムダは常にtruthy（is_truthyがtrueを返すため、逆セクションでは
     // ここで非表示となり、呼び出しは発生しない）。
     let truthy = value.is_some_and(Value::is_truthy);
     let should_render = if inverted { !truthy } else { truthy };
@@ -304,7 +304,7 @@ fn render_section(
             render_lambda_section(&f, raw, open, close, pos, state, partial_resolver, out)?;
         }
         Some(Value::Array(items)) if !inverted => {
-            // BR-2.2: 配列は各要素をコンテキストにプッシュして繰り返す。
+            // 配列は各要素をコンテキストにプッシュして繰り返す。
             for item in items {
                 enter_depth(state, pos)?;
                 state.context_stack.push(item);
@@ -315,10 +315,10 @@ fn render_section(
             }
         }
         Some(v) if !inverted => {
-            // BR-2.3/BR-2.4: Map・スカラー真値のいずれも、その値自体を1回だけ
+            // Map・スカラー真値のいずれも、その値自体を1回だけ
             // コンテキストにプッシュして表示する（公式spec準拠。`{{.}}`が
             // スカラーセクションの値自体を参照できるようにするため、Mapと
-            // 同様にプッシュする必要がある。Step8のspec conformanceテストで発見）。
+            // 同様にプッシュする必要がある）。
             enter_depth(state, pos)?;
             state.context_stack.push(v);
             let result = render_nodes(children, state, partial_resolver, out);
@@ -327,7 +327,7 @@ fn render_section(
             result?;
         }
         _ => {
-            // 逆セクション（BR-3.1、valueが偽または未定義）はコンテキスト不変。
+            // 逆セクション（valueが偽または未定義）はコンテキスト不変。
             enter_depth(state, pos)?;
             let result = render_nodes(children, state, partial_resolver, out);
             state.depth -= 1;
@@ -338,7 +338,7 @@ fn render_section(
     Ok(())
 }
 
-/// ラムダのセクション文脈での呼び出し（BR-9.1〜BR-9.3）。
+/// ラムダのセクション文脈での呼び出し。
 #[allow(clippy::too_many_arguments)]
 fn render_lambda_section(
     f: &Rc<dyn Fn(&str) -> String>,
@@ -350,10 +350,10 @@ fn render_lambda_section(
     partial_resolver: Option<&dyn PartialResolver>,
     out: &mut String,
 ) -> Result<(), RenderError> {
-    // BR-9.2: セクション文脈ではセクション本体の生テキストを引数として呼び出す。
-    // BR-9.3b: 参照の都度呼び出す（キャッシュしない）。
+    // セクション文脈ではセクション本体の生テキストを引数として呼び出す。
+    // 参照の都度呼び出す（キャッシュしない）。
     let result = f(raw);
-    // BR-9.3: セクション文脈は、そのセクションタグが書かれた時点で有効だった
+    // セクション文脈は、そのセクションタグが書かれた時点で有効だった
     // デリミタで再パースする（インターポレーション文脈のデフォルトデリミタとは異なる）。
     // crate::parser::parseは常にデフォルトデリミタから開始するため、デフォルト以外の
     // デリミタで再パースするには、先頭にデリミタ変更タグを合成して付与する。
@@ -379,8 +379,8 @@ fn render_partial(
     partial_resolver: Option<&dyn PartialResolver>,
     out: &mut String,
 ) -> Result<(), RenderError> {
-    // BR-11.1/BR-11.2: 動的パーシャル名（`{{>* name}}`）はコンテキストから解決した
-    // 文字列をパーシャル名とする。非文字列・未定義はBR-5.2と同じ未解決パーシャル扱い。
+    // 動的パーシャル名（`{{>* name}}`）はコンテキストから解決した
+    // 文字列をパーシャル名とする。非文字列・未定義は未解決パーシャルと同じ扱い。
     let resolved_name: String = match name {
         PartialName::Static(n) => n.clone(),
         PartialName::Dynamic(var) => match resolve(state, var) {
@@ -398,7 +398,7 @@ fn render_partial(
     };
     let name = resolved_name.as_str();
 
-    // BR-5.1/BR-5.2: 遅延評価で解決する。公式spec準拠でデフォルト（非strict）は
+    // 遅延評価で解決する。公式spec準拠でデフォルト（非strict）は
     // 空文字列として継続し、strictモードでは検出目的でエラーとする
     // （リゾルバ未設定・名前未解決のいずれも同様に扱う）。
     let content = match partial_resolver.and_then(|r| r.resolve(name)) {
@@ -416,16 +416,16 @@ fn render_partial(
         }
     };
 
-    // BR-5.4: インデントは値展開前のパーシャル・テンプレート文字列自体に適用する。
+    // インデントは値展開前のパーシャル・テンプレート文字列自体に適用する。
     // レンダリング後の出力に事後適用すると、展開された値そのものに含まれる改行にまで
-    // インデントが波及してしまうため（Step8のspec conformanceテストで発見）。
+    // インデントが波及してしまうため。
     let indented_content = if indent.is_empty() {
         content
     } else {
         indent_source(&content, indent)
     };
 
-    // BR-6.3: パーシャル内容はデフォルトデリミタから再パースする。
+    // パーシャル内容はデフォルトデリミタから再パースする。
     let nodes = crate::parser::parse(&indented_content).map_err(|parse_err| RenderError {
         kind: RenderErrorKind::PartialParseError {
             name: name.to_string(),
@@ -445,8 +445,7 @@ fn render_partial(
     result
 }
 
-/// テンプレート継承の親タグ（`{{<parent}}...{{/parent}}`）を解決・レンダリングする
-/// （BR-10.1〜BR-10.3、BR-10.6）。
+/// テンプレート継承の親タグ（`{{<parent}}...{{/parent}}`）を解決・レンダリングする。
 #[allow(clippy::too_many_arguments)]
 fn render_parent(
     name: &str,
@@ -457,7 +456,7 @@ fn render_parent(
     partial_resolver: Option<&dyn PartialResolver>,
     out: &mut String,
 ) -> Result<(), RenderError> {
-    // BR-10.1: 親テンプレートの解決は既存のパーシャル解決と同じ仕組み・同じ挙動。
+    // 親テンプレートの解決は既存のパーシャル解決と同じ仕組み・同じ挙動。
     let content = match partial_resolver.and_then(|r| r.resolve(name)) {
         Some(c) => c,
         None => {
@@ -473,7 +472,7 @@ fn render_parent(
         }
     };
 
-    // BR-10.6: インデントは値展開前の親テンプレート文字列自体に適用する（パーシャルと同様）。
+    // インデントは値展開前の親テンプレート文字列自体に適用する（パーシャルと同様）。
     let indented_content = if indent.is_empty() {
         content
     } else {
@@ -490,10 +489,10 @@ fn render_parent(
         message: format!("failed to parse parent '{name}': {}", parse_err.message),
     })?;
 
-    // BR-10.2: 自身のchildren（Node::Blockのみ）からオーバーライドマップを構築し、
+    // 自身のchildren（Node::Blockのみ）からオーバーライドマップを構築し、
     // オーバーライド・スタックにpushする。事前の木一括置換は行わず、親の木を
     // レンダリングする過程で`Node::Block`に遭遇するたびに`render_block`が
-    // このスタックを参照してオーバーライドの有無をその場で判定する（BR-10.3）。
+    // このスタックを参照してオーバーライドの有無をその場で判定する。
     let local_overrides = build_block_overrides(children);
     state.block_overrides.push(local_overrides);
 
@@ -507,7 +506,7 @@ fn render_parent(
 }
 
 /// `{{<parent}}`の直下の`Node::Block`のみを収集し、「ブロック名→差し替え内容の
-/// `Node::Block`」のマップを構築する（BR-10.2）。`Node::Block`以外の内容は無視する。
+/// `Node::Block`」のマップを構築する。`Node::Block`以外の内容は無視する。
 fn build_block_overrides(children: &[Node]) -> HashMap<String, Node> {
     let mut overrides = HashMap::new();
     for child in children {
@@ -518,10 +517,12 @@ fn build_block_overrides(children: &[Node]) -> HashMap<String, Node> {
     overrides
 }
 
-/// `Node::Block`をレンダリングする。実効オーバーライド（BR-10.5、外側優先でスタックを
-/// 検索）に同名のエントリがあれば、BR-10.10（除去）→BR-10.11（展開箇所インデント決定）→
-/// BR-10.12（付与・再パース）の順で処理した内容をレンダリングする。エントリがなければ
-/// BR-10.4により自身のデフォルト内容をそのままレンダリングする。
+/// `Node::Block`をレンダリングする。実効オーバーライド（外側優先でスタックを検索）に
+/// 同名のエントリがあれば、定義箇所のインデント除去→展開箇所のインデント決定→
+/// インデント付与・再パースの順で処理した内容をレンダリングする。エントリがなければ
+/// 自身のデフォルト内容をそのままレンダリングする。
+///
+/// この再インデント処理は、公式`mustache/spec`リポジトリのIssue #130の議論に基づく。
 fn render_block(
     node: &Node,
     state: &mut RenderState,
@@ -536,17 +537,17 @@ fn render_block(
     };
 
     let Some(arg_block) = find_effective_override(state, name) else {
-        // BR-10.4: オーバーライドなし。インデント処理を一切行わずデフォルト内容を表示する。
+        // オーバーライドなし。インデント処理を一切行わずデフォルト内容を表示する。
         return render_nodes(children, state, partial_resolver, out);
     };
 
-    // BR-10.10: 定義箇所（引数ブロック）でのインデント除去。
+    // 定義箇所（引数ブロック）でのインデント除去。
     let dedented = dedent_block(&arg_block);
 
-    // BR-10.11: 展開箇所（パラメータブロック＝自分自身）でのインデント決定。
+    // 展開箇所（パラメータブロック＝自分自身）でのインデント決定。
     let expansion_indent = expansion_indent_for(node);
 
-    // BR-10.12: インデント付与・デフォルトデリミタでの再パース。
+    // インデント付与・デフォルトデリミタでの再パース。
     let indented = if expansion_indent.is_empty() {
         dedented
     } else {
@@ -562,7 +563,7 @@ fn render_block(
         message: format!("failed to parse block override '{name}': {}", parse_err.message),
     })?;
 
-    // BR-10.13: 自己参照的なオーバーライドによる無限再帰を防止する。
+    // 自己参照的なオーバーライドによる無限再帰を防止する。
     enter_depth(state, pos)?;
     let result = render_nodes(&nodes, state, partial_resolver, out);
     state.depth -= 1;
@@ -570,7 +571,7 @@ fn render_block(
 }
 
 /// `state.block_overrides`を外側（最初の呼び出し元）優先で検索し、`name`に一致する
-/// 差し替え内容の`Node::Block`を返す（BR-10.5）。スタックは`Vec`の先頭が最も外側。
+/// 差し替え内容の`Node::Block`を返す。スタックは`Vec`の先頭が最も外側。
 fn find_effective_override(state: &RenderState, name: &str) -> Option<Node> {
     for frame in &state.block_overrides {
         if let Some(node) = frame.get(name) {
@@ -580,7 +581,7 @@ fn find_effective_override(state: &RenderState, name: &str) -> Option<Node> {
     None
 }
 
-/// BR-10.10: 差し替え内容（引数ブロック）の生テキストから、定義箇所の本来の
+/// 差し替え内容（引数ブロック）の生テキストから、定義箇所の本来の
 /// インデント（intrinsic indentation）を除去する。
 fn dedent_block(block: &Node) -> String {
     let (raw, open_clears_end, close_clears_start, close_clears_end) = match block {
@@ -594,7 +595,7 @@ fn dedent_block(block: &Node) -> String {
         _ => unreachable!("dedent_block called with a non-Block node"),
     };
 
-    // Rule3: open_clears_endなら、開始タグ自身の行の残りを内容から除外する。
+    // open_clears_endなら、開始タグ自身の行の残りを内容から除外する。
     let content = if open_clears_end {
         match raw.find('\n') {
             Some(idx) => &raw[idx + 1..],
@@ -604,7 +605,7 @@ fn dedent_block(block: &Node) -> String {
         raw.as_str()
     };
 
-    // BR-10.9（差し替え内容としての判定）: open_clears_endのみで判定する。
+    // 差し替え内容としてのintrinsic indentationの有無は、open_clears_endのみで判定する。
     let intrinsic = if open_clears_end {
         leading_whitespace_of_first_line(content)
     } else {
@@ -623,8 +624,12 @@ fn dedent_block(block: &Node) -> String {
     dedented
 }
 
-/// BR-10.11: 差し替え対象として実際に評価される`Node::Block`（展開箇所）について、
-/// 適用するインデント文字列をRule4の優先順位で決定する。
+/// 差し替え対象として実際に評価される`Node::Block`（展開箇所）について、
+/// 適用するインデント文字列を次の優先順位で決定する。
+///
+/// 1. 開始タグが単独行にある場合: 内容の最初の行の行頭空白（intrinsic indentation）
+/// 2. タグペア全体がスタンドアロンの場合: 開始タグ直前の行頭空白
+/// 3. いずれでもない場合: 空文字列
 fn expansion_indent_for(target: &Node) -> String {
     let (raw, open_clears_start, open_clears_end, close_clears_end, open_indent) = match target {
         Node::Block {
@@ -644,7 +649,7 @@ fn expansion_indent_for(target: &Node) -> String {
         _ => unreachable!("expansion_indent_for called with a non-Block node"),
     };
 
-    // Rule4 Step1: BR-10.9（展開箇所としての判定）はopen_clears_start かつ open_clears_end。
+    // 1. 開始タグが単独行にある（open_clears_start かつ open_clears_end）。
     if open_clears_start && open_clears_end {
         let content = match raw.find('\n') {
             Some(idx) => &raw[idx + 1..],
@@ -652,12 +657,12 @@ fn expansion_indent_for(target: &Node) -> String {
         };
         return leading_whitespace_of_first_line(content);
     }
-    // Rule4 Step2: Rule1のスタンドアロンペア（open_clears_start かつ close_clears_end）。
+    // 2. タグペア全体がスタンドアロン（open_clears_start かつ close_clears_end）。
     // ただし、開始タグと同じ行にある`raw`内容（改行までの部分）が空白以外を含む場合、
     // その行は既存のスタンドアロン行トリミング（Pass2）で除去されておらず、開始タグ
     // 直前の空白は既にリテラル出力に残っている。ここでさらに`open_indent`を付与すると
-    // 二重適用になるため、その場合はStep2を適用しない（"Inherit indentation"
-    // フィクスチャの回帰で判明）。
+    // 二重適用になるため、その場合は適用しない（公式specの
+    // "Inherit indentation"ケース）。
     if open_clears_start && close_clears_end {
         let same_line = match raw.find('\n') {
             Some(idx) => &raw[..idx],
@@ -667,7 +672,7 @@ fn expansion_indent_for(target: &Node) -> String {
             return open_indent.clone();
         }
     }
-    // Rule4 Step3: 空文字列。
+    // 3. いずれでもない。
     String::new()
 }
 
@@ -698,7 +703,7 @@ fn strip_prefix_from_lines(content: &str, prefix: &str) -> String {
 }
 
 /// パーシャルのテンプレート文字列に対し、各行（末尾改行のない最終行を除く）へ
-/// `indent`を適用する（BR-5.4）。値展開前の静的テキストにのみ適用することで、
+/// `indent`を適用する。値展開前の静的テキストにのみ適用することで、
 /// 展開された値の内容に含まれる改行にはインデントが波及しないようにする。
 fn indent_source(content: &str, indent: &str) -> String {
     if content.is_empty() {
@@ -875,8 +880,7 @@ mod tests {
 
     #[test]
     fn truthy_section_empty_string_and_empty_map() {
-        // 実装時の追加補正: 公式spec準拠(business-rules.md BR-2.1〜2.4)により
-        // 空文字列・空Mapはtruthyとして扱う。
+        // 公式spec準拠により、空文字列・空Mapはtruthyとして扱う。
         let mut map = Map::new();
         map.insert("s", Value::String(String::new()));
         map.insert("m", Value::Map(Map::new()));
@@ -1169,7 +1173,7 @@ mod tests {
 
     #[test]
     fn lambda_recursive_output_hits_depth_guard() {
-        // BR-9.3: ラムダの再帰レンダリングも既存のMAX_NESTING_DEPTHガードを経由し、
+        // ラムダの再帰レンダリングも既存のMAX_NESTING_DEPTHガードを経由し、
         // 自己参照するラムダが無限再帰・スタックオーバーフローを起こさないことを確認する。
         let mut map = Map::new();
         map.insert(
@@ -1213,7 +1217,7 @@ mod tests {
 
     #[test]
     fn block_reindentation_dedents_definition_and_reindents_expansion() {
-        // BR-10.7/BR-10.10/BR-10.11: 定義箇所のインデントを除去し、展開箇所のインデントを再付与する。
+        // 定義箇所のインデントを除去し、展開箇所のインデントを再付与する。
         let mut resolver = std::collections::HashMap::new();
         resolver.insert("parent", "Hi,\n  {{$block}}\n  {{/block}}\n");
         let out = render_with_resolver(
@@ -1228,7 +1232,7 @@ mod tests {
 
     #[test]
     fn block_reindentation_standalone_pair_on_single_line() {
-        // BR-10.7: 開始・終了タグが同一行に並ぶスタンドアロンペア（Rule1）でも再インデントする。
+        // 開始・終了タグが同一行に並ぶスタンドアロンペアでも再インデントする。
         let mut resolver = std::collections::HashMap::new();
         resolver.insert("parent", "Hi,\n  {{$block}}{{/block}}\n");
         let out = render_with_resolver(
@@ -1243,7 +1247,7 @@ mod tests {
 
     #[test]
     fn block_reindentation_uses_default_content_indentation() {
-        // BR-10.9/BR-10.11: 展開箇所のインデントが既定内容から決まる（intrinsic indentation）。
+        // 展開箇所のインデントが既定内容から決まる（intrinsic indentation）。
         let mut resolver = std::collections::HashMap::new();
         resolver.insert("parent", "Hi,\n{{$block}}\n  default\n{{/block}}\n");
         let out = render_with_resolver(
@@ -1258,7 +1262,7 @@ mod tests {
 
     #[test]
     fn block_reindentation_does_not_double_indent_when_default_shares_line() {
-        // Rule4 Step2の回帰防止: 既定内容がタグと同じ行にある場合、既存のスタンドアロン行
+        // 二重インデントの回帰防止: 既定内容がタグと同じ行にある場合、既存のスタンドアロン行
         // トリミングは働かないため、展開箇所インデントを重ねて付与してはならない。
         let mut resolver = std::collections::HashMap::new();
         resolver.insert(
@@ -1277,7 +1281,7 @@ mod tests {
 
     #[test]
     fn block_reindentation_cascades_through_nested_inheritance() {
-        // BR-10.12: 多段継承のネストしたブロックも、再パースを通じて自然にカスケードする。
+        // 多段継承のネストしたブロックも、再パースを通じて自然にカスケードする。
         let mut resolver = std::collections::HashMap::new();
         resolver.insert(
             "parent",
@@ -1296,7 +1300,7 @@ mod tests {
 
     #[test]
     fn standalone_block_renders_default_content_outside_parent() {
-        // BR-10.4: {{<parent}}の外で単独評価されたブロックはデフォルト内容を表示する。
+        // {{<parent}}の外で単独評価されたブロックはデフォルト内容を表示する。
         let out = render("{{$title}}Default{{/title}}", &Value::Map(Map::new()), false).unwrap();
         assert_eq!(out, "Default");
     }
@@ -1320,7 +1324,7 @@ mod tests {
 
     #[test]
     fn dynamic_partial_name_non_string_renders_empty_by_default() {
-        // BR-11.2: 解決した値が文字列でない場合は既存の未解決パーシャルと同じ扱い。
+        // 解決した値が文字列でない場合は既存の未解決パーシャルと同じ扱い。
         let mut data = Map::new();
         data.insert("dynamic", Value::Integer(1));
         let out = render("[{{>*dynamic}}]", &Value::Map(data), false).unwrap();

@@ -16,7 +16,7 @@
 //!
 //! 3パス構成:
 //! 1. `tokenize`: デリミタ変更を追跡しつつ、テキストとタグをフラットな`Atom`列に分解する
-//! 2. `apply_standalone_trimming`: 行単位でスタンドアロンタグ（BR-7.1/BR-7.2）を判定し、
+//! 2. `apply_standalone_trimming`: 行単位でスタンドアロンタグを判定し、
 //!    該当する行の前後の空白・改行を除去する（1行に複数のブロックタグが並ぶ場合や
 //!    `\r\n`改行にも対応するため、単純な前後トークンの局所判定ではなく行単位で判定する）
 //! 3. `build_tree`: クリーニング済みの`Atom`列からセクションの入れ子構造を持つASTを構築する
@@ -168,7 +168,7 @@ fn push_text_atoms(atoms: &mut Vec<Atom>, text: &str) {
     }
 }
 
-/// Pass 2: 行単位でスタンドアロンタグ（BR-7.1/BR-7.2）を判定し、該当行の空白・改行を除去する。
+/// Pass 2: 行単位でスタンドアロンタグを判定し、該当行の空白・改行を除去する。
 /// パーシャルタグについては、除去前の行頭空白を`indent`として`Item::Tag`に埋め込む。
 fn apply_standalone_trimming(atoms: Vec<Atom>) -> Vec<Item> {
     // 改行を持つTextAtomの直後を行の区切りとして、[start, end)の行範囲一覧を作る。
@@ -227,7 +227,7 @@ fn apply_standalone_trimming(atoms: Vec<Atom>) -> Vec<Item> {
             continue;
         }
 
-        // インデント採取: パーシャルタグ・親タグ（BR-10.6）の直前がTextであれば、
+        // インデント採取: パーシャルタグ・親タグの直前がTextであれば、
         // その内容をindentとする（除去される前に確定させておく必要がある）。
         for i in start..end {
             if matches!(
@@ -251,7 +251,7 @@ fn apply_standalone_trimming(atoms: Vec<Atom>) -> Vec<Item> {
             }
         }
 
-        // スタンドアロン行: 前後の空白と改行を出力から除去する（BR-7.1）。
+        // スタンドアロン行: 前後の空白と改行を出力から除去する。
         for i in start..end {
             if let Item::Text { content, newline } = &mut items[i] {
                 content.clear();
@@ -272,7 +272,7 @@ enum Frame {
         pos: SourcePosition,
         open: String,
         close: String,
-        /// セクション本体の生テキスト（BR-9.2）の開始バイトオフセット
+        /// セクション本体の生テキストの開始バイトオフセット
         /// （開始タグの`end`）。
         body_start: usize,
     },
@@ -286,9 +286,9 @@ enum Frame {
         name: String,
         parent: Vec<Node>,
         pos: SourcePosition,
-        /// 開始タグ自身の開始バイトオフセット（BR-10.8のclearance判定に使用）。
+        /// 開始タグ自身の開始バイトオフセット（clearance判定に使用）。
         open_start: usize,
-        /// 開始タグ自身の終了バイトオフセット（`raw`の開始位置、BR-10.8のclearance判定に使用）。
+        /// 開始タグ自身の終了バイトオフセット（`raw`の開始位置、clearance判定に使用）。
         open_end: usize,
     },
 }
@@ -489,7 +489,7 @@ fn build_tree(template: &str, items: Vec<Item>) -> Result<Vec<Node>, ParseError>
     Ok(current)
 }
 
-/// BR-10.8: タグが「行頭clear」するか（直近の改行、またはテンプレート先頭から
+/// タグが「行頭clear」するか（直近の改行、またはテンプレート先頭から
 /// タグ開始位置までが空白文字のみか）を判定する。`\r\n`の場合は`\r`も改行の一部として扱う。
 fn clears_at_start(template: &str, tag_start: usize) -> bool {
     let before = &template[..tag_start];
@@ -500,7 +500,7 @@ fn clears_at_start(template: &str, tag_start: usize) -> bool {
     seg.chars().all(|c| c == ' ' || c == '\t')
 }
 
-/// BR-10.8: タグが「行末clear」するか（タグ終了位置から次の改行、またはテンプレート末尾
+/// タグが「行末clear」するか（タグ終了位置から次の改行、またはテンプレート末尾
 /// までが空白文字のみか）を判定する。`\r\n`の場合は`\r`も改行の一部として扱う。
 fn clears_at_end(template: &str, tag_end: usize) -> bool {
     let after = &template[tag_end..];
@@ -840,7 +840,7 @@ mod tests {
 
     #[test]
     fn block_captures_raw_and_clearance_glued_to_parent() {
-        // {{<parent}}に直接後続するブロック（行頭clearしない）。BR-10.8。
+        // {{<parent}}に直接後続するブロック（行頭clearしない）。
         let nodes = parse_ok("{{<p}}{{$b}}\none\ntwo{{/b}}\n{{/p}}\n");
         match &nodes[0] {
             Node::Parent { children, .. } => match &children[0] {
@@ -868,7 +868,7 @@ mod tests {
 
     #[test]
     fn block_captures_clearance_standalone_pair_single_line() {
-        // 開始・終了タグが同一行に並ぶスタンドアロンペア（BR-10.8、Rule1のSE相当）。
+        // 開始・終了タグが同一行に並ぶスタンドアロンペア。
         let nodes = parse_ok("Hi,\n  {{$b}}{{/b}}\n");
         match &nodes[1] {
             Node::Block {
@@ -891,7 +891,7 @@ mod tests {
 
     #[test]
     fn block_captures_clearance_with_non_whitespace_default_content() {
-        // タグ間に非空白の既定内容があっても、ペア自体はRule1のSE相当になり得る（BR-10.8）。
+        // タグ間に非空白の既定内容があっても、ペア自体は行頭・行末ともclearし得る。
         let nodes = parse_ok("{{$b}}default{{/b}}\n");
         match &nodes[0] {
             Node::Block {

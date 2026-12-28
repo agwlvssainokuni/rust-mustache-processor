@@ -198,8 +198,6 @@ cargo test           # 全テスト実行（ユニットテスト・プロパテ
 cargo doc --no-deps  # ライブラリAPIドキュメント生成
 ```
 
-設計上の詳細な決定事項は`aidlc-docs/`配下のドキュメントを参照してください。
-
 ## ライセンス
 
 Apache License 2.0（`LICENSE`参照）。Copyright agwlvssainokuni.

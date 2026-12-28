@@ -198,8 +198,6 @@ cargo test           # Run all tests (unit tests, property-based tests, spec con
 cargo doc --no-deps  # Generate library API documentation
 ```
 
-For detailed design decisions, see the documentation under `aidlc-docs/`.
-
 ## License
 
 Apache License 2.0 (see `LICENSE`). Copyright agwlvssainokuni.

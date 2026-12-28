@@ -21,7 +21,7 @@ pub(crate) struct SourcePosition {
     pub(crate) column: usize,
 }
 
-/// パーシャル名の指定方法（BR-11.1、`~dynamic-names`対応）。
+/// パーシャル名の指定方法（`~dynamic-names`対応）。
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum PartialName {
     /// `{{> name}}`。テンプレート中に直接書かれた静的な名前。
@@ -45,10 +45,10 @@ pub(crate) enum Node {
         inverted: bool,
         children: Vec<Node>,
         /// セクション本体（開始タグ直後〜終了タグ直前）の生テキスト。
-        /// ラムダのセクション文脈呼び出し（BR-9.2）に使用する。
+        /// ラムダのセクション文脈呼び出しに使用する。
         raw: String,
         /// このセクションタグがパースされた時点で有効だったデリミタ（開始側）。
-        /// ラムダのセクション文脈での返り値再パース（BR-9.3）に使用する。
+        /// ラムダのセクション文脈での返り値再パースに使用する。
         open: String,
         /// 同上（終了側）。
         close: String,
@@ -60,32 +60,32 @@ pub(crate) enum Node {
         pos: SourcePosition,
     },
     /// `{{<parent}}...{{/parent}}`（テンプレート継承、`~inheritance`対応）。
-    /// `name`は常に静的指定のみサポートする（BR-11.3）。
+    /// `name`は常に静的指定のみサポートする。
     Parent {
         name: String,
-        /// 直下の`Node::Block`のみがオーバーライドとして意味を持つ（BR-10.2）。
+        /// 直下の`Node::Block`のみがオーバーライドとして意味を持つ。
         children: Vec<Node>,
         indent: String,
         pos: SourcePosition,
     },
     /// `{{$block}}...{{/block}}`（テンプレート継承のブロック）。
-    /// `Node::Parent`の内側（オーバーライド定義）・外側（単独評価、BR-10.4）の両方で使う。
+    /// `Node::Parent`の内側（オーバーライド定義）・外側（単独評価）の両方で使う。
     Block {
         name: String,
         children: Vec<Node>,
-        /// 開始タグ直後〜終了タグ直前の生テキスト。ブロック再インデント処理（BR-10.10）で
+        /// 開始タグ直後〜終了タグ直前の生テキスト。ブロック再インデント処理で
         /// 差し替え内容として使う場合に使用する。
         raw: String,
-        /// 開始タグが行頭clearするか（BR-10.8）。
+        /// 開始タグが行頭clearするか。
         open_clears_start: bool,
-        /// 開始タグが行末clearするか（BR-10.8）。
+        /// 開始タグが行末clearするか。
         open_clears_end: bool,
-        /// 終了タグが行頭clearするか（BR-10.8）。
+        /// 終了タグが行頭clearするか。
         close_clears_start: bool,
-        /// 終了タグが行末clearするか（BR-10.8）。
+        /// 終了タグが行末clearするか。
         close_clears_end: bool,
         /// 開始タグ直前の行頭空白（`open_clears_start`が真の場合のみ意味を持つ）。
-        /// 展開箇所として使う場合、Rule4 Step2（BR-10.11）で使用する。
+        /// 展開箇所として使う場合、適用するインデントの決定に使用する。
         open_indent: String,
         pos: SourcePosition,
     },

@@ -26,7 +26,7 @@ use serde::ser::{
 /// Mustacheのコンテキストとして扱う、フォーマット非依存の内部データ表現。
 ///
 /// `Debug`/`Clone`/`PartialEq`は`Lambda`バリアント（クロージャを保持し自動導出できない）
-/// のため手動実装する（BR-9.6/BR-9.7）。
+/// のため手動実装する。
 pub enum Value {
     /// 値が存在しないことを表す。
     Null,
@@ -43,7 +43,7 @@ pub enum Value {
     /// キー順序を保持するマップ値。
     Map(Map),
     /// ラムダ（関数値）。セクション文脈ではセクション本体の生テキストを、
-    /// インターポレーション文脈では空文字列を引数として呼び出される（BR-9.1〜BR-9.2）。
+    /// インターポレーション文脈では空文字列を引数として呼び出される。
     /// JSON/YAMLのデータでは表現できないため、ライブラリAPI経由でのみ構築できる。
     Lambda(Rc<dyn Fn(&str) -> String>),
 }
@@ -88,7 +88,7 @@ impl PartialEq for Value {
             (Value::String(a), Value::String(b)) => a == b,
             (Value::Array(a), Value::Array(b)) => a == b,
             (Value::Map(a), Value::Map(b)) => a == b,
-            // BR-9.6: Lambdaが関わる比較（自分自身との比較を含む）は常にfalse。
+            // Lambdaが関わる比較（自分自身との比較を含む）は常にfalse。
             _ => false,
         }
     }
@@ -100,7 +100,7 @@ impl Value {
         value.serialize(ValueSerializer)
     }
 
-    /// セクション評価用の真偽判定（Mustache仕様のfalsy定義に従う。BR-2.1〜BR-2.4）。
+    /// セクション評価用の真偽判定（Mustache仕様のfalsy定義に従う）。
     ///
     /// 空文字列・空Mapは（他の一部テンプレートエンジンと異なり）truthyとして扱う。
     /// Mustache仕様上のfalsy値は`false`・`null`・空配列のみである。
@@ -111,7 +111,7 @@ impl Value {
             Value::Array(items) => !items.is_empty(),
             Value::Map(_) => true,
             Value::Integer(_) | Value::Float(_) | Value::String(_) => true,
-            // BR-9.5: ラムダは常にtruthy（逆セクションでは常に非表示、呼び出しも発生しない）。
+            // ラムダは常にtruthy（逆セクションでは常に非表示、呼び出しも発生しない）。
             Value::Lambda(_) => true,
         }
     }
@@ -695,7 +695,7 @@ mod tests {
 
     #[test]
     fn is_truthy_empty_string_and_empty_map_are_truthy() {
-        // BR-2.1〜BR-2.4: 公式spec準拠で空文字列・空Mapはtruthy
+        // 公式spec準拠で空文字列・空Mapはtruthy
         assert!(Value::String(String::new()).is_truthy());
         assert!(Value::Map(Map::new()).is_truthy());
     }
@@ -710,21 +710,21 @@ mod tests {
 
     #[test]
     fn lambda_is_always_truthy() {
-        // BR-9.5: ラムダは常にtruthy。
+        // ラムダは常にtruthy。
         let lambda = Value::Lambda(Rc::new(|_: &str| String::new()));
         assert!(lambda.is_truthy());
     }
 
     #[test]
     fn lambda_debug_does_not_panic_and_is_placeholder() {
-        // BR-9.7: Debugはクロージャの内容ではなく固定のプレースホルダを出力する。
+        // Debugはクロージャの内容ではなく固定のプレースホルダを出力する。
         let lambda = Value::Lambda(Rc::new(|_: &str| String::new()));
         assert_eq!(format!("{lambda:?}"), "Lambda(<lambda>)");
     }
 
     #[test]
     fn lambda_clone_shares_the_same_closure() {
-        // BR-9.7: Cloneはクロージャ本体を複製せずRcの参照カウントを複製する。
+        // Cloneはクロージャ本体を複製せずRcの参照カウントを複製する。
         let calls = Rc::new(std::cell::Cell::new(0));
         let calls_clone = Rc::clone(&calls);
         let lambda = Value::Lambda(Rc::new(move |_: &str| {
@@ -743,7 +743,7 @@ mod tests {
 
     #[test]
     fn lambda_partial_eq_is_always_false() {
-        // BR-9.6: Lambdaが関わる比較（自分自身との比較を含む）は常にfalse。
+        // Lambdaが関わる比較（自分自身との比較を含む）は常にfalse。
         let lambda = Value::Lambda(Rc::new(|_: &str| String::new()));
         let cloned = lambda.clone();
         assert_ne!(lambda, cloned);

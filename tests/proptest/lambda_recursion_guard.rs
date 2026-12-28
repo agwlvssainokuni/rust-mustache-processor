@@ -15,7 +15,7 @@
 //! Property: ラムダの再帰レンダリングもネスト深度ガードで終端する（Invariant、v0.2.0追加）。
 //!
 //! 自身を呼び出すテンプレート文字列を返すラムダに対し、レンダリングは無限再帰せず
-//! 有限時間で`MaxNestingDepthExceeded`を返すことを検証する（BR-9.3）。
+//! 有限時間で`MaxNestingDepthExceeded`を返すことを検証する。
 
 use std::rc::Rc;
 

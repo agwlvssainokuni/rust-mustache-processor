@@ -16,7 +16,7 @@
 //!
 //! 常に自身を指すパーシャルを解決する`PartialResolver`実装に対し、レンダリングは
 //! 無限再帰・スタックオーバーフローせず、有限時間で`MaxNestingDepthExceeded`を
-//! 返すことを検証する（BR-5.5削除に伴い、循環検出ではなく深度ガードが安全装置）。
+//! 返すことを検証する（循環検出ではなく深度ガードが安全装置）。
 
 use mustache_processor::error::Error;
 use mustache_processor::partial::PartialResolver;
