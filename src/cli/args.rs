@@ -36,16 +36,23 @@ pub(crate) struct CliArgs {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum CliArgsError {
     Clap(String),
+    /// `--help`・`--version`による表示要求（表示内容を保持する）。エラーではないが、
+    /// `clap`と同様に、以降の処理を行わず終了させるため`Err`として返す。
+    DisplayInfo(String),
     NoTemplateSpecified,
     TemplateAndStdinConflict,
     TemplateStdinAndDataStdinConflict,
-    InvalidFormat { value: String },
+    InvalidFormat {
+        value: String,
+    },
 }
 
 impl fmt::Display for CliArgsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            CliArgsError::Clap(message) => write!(f, "{message}"),
+            CliArgsError::Clap(message) | CliArgsError::DisplayInfo(message) => {
+                write!(f, "{message}")
+            }
             CliArgsError::NoTemplateSpecified => write!(
                 f,
                 "no template specified (provide a template file or use --template-stdin)"
@@ -104,7 +111,14 @@ struct RawArgs {
 
 /// コマンドライン引数を解析する。
 pub(crate) fn parse_args(argv: &[String]) -> Result<CliArgs, CliArgsError> {
-    let raw = RawArgs::try_parse_from(argv).map_err(|e| CliArgsError::Clap(e.to_string()))?;
+    let raw = RawArgs::try_parse_from(argv).map_err(|e| {
+        // `--help`・`--version`は標準出力向け、それ以外（引数エラー）は標準エラー出力向け。
+        if e.use_stderr() {
+            CliArgsError::Clap(e.to_string())
+        } else {
+            CliArgsError::DisplayInfo(e.to_string())
+        }
+    })?;
 
     // 位置引数と--template-stdinは同時指定不可。
     if raw.template_stdin && !raw.templates.is_empty() {
@@ -223,6 +237,23 @@ mod tests {
                 value: "toml".to_string()
             }
         );
+    }
+
+    #[test]
+    fn help_and_version_are_display_info() {
+        for option in ["-h", "--help", "-V", "--version"] {
+            let err = parse_args(&argv(&[option])).unwrap_err();
+            assert!(
+                matches!(err, CliArgsError::DisplayInfo(_)),
+                "{option}: {err:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn unknown_option_is_clap_error() {
+        let err = parse_args(&argv(&["--unknown"])).unwrap_err();
+        assert!(matches!(err, CliArgsError::Clap(_)), "{err:?}");
     }
 
     #[test]

@@ -19,6 +19,7 @@ pub(crate) mod data_loader;
 pub(crate) mod io;
 
 use std::fmt;
+use std::io::Write;
 use std::process::ExitCode;
 
 use args::CliArgsError;
@@ -100,9 +101,16 @@ fn run_inner(argv: &[String]) -> Result<(), CliError> {
 
 /// CLIのエントリーポイント。`run_inner`の薄いラッパーで、結果を終了コードに変換する
 /// （成功時は0、失敗時はエラーメッセージを標準エラー出力に表示して1）。
+/// `--help`・`--version`は、内容を標準出力に表示して0とする。
 pub(crate) fn run(argv: &[String]) -> ExitCode {
     match run_inner(argv) {
         Ok(()) => ExitCode::from(0),
+        Err(CliError::Args(CliArgsError::DisplayInfo(text))) => {
+            // `mustache --help | head`のように読み手が先に閉じた場合でもpanicしないよう、
+            // `print!`は使わず書き込みエラーを無視する。
+            let _ = std::io::stdout().write_all(text.as_bytes());
+            ExitCode::from(0)
+        }
         Err(e) => {
             eprintln!("mustache: {e}");
             ExitCode::from(1)
