@@ -35,16 +35,8 @@ fn fixtures_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/spec/fixtures")
 }
 
+/// 指定モジュールのフィクスチャに含まれる全ケースを実行し、期待値との一致を検証する。
 fn run_module(module: &str) {
-    run_module_filtered(module, &[], false);
-}
-
-/// `names`に列挙したテストケース名だけを対象とする（`only_listed=true`）か、
-/// それら以外の全ケースを対象とする（`only_listed=false`）かを選んで実行する。
-///
-/// `~inheritance`のように、既知の制限で一部ケースのみ未準拠のモジュールを、
-/// 「合格分」と「既知の制限分」の2つのテスト関数に分けるために使う。
-fn run_module_filtered(module: &str, names: &[&str], only_listed: bool) {
     let path = fixtures_dir().join(format!("{module}.json"));
     let content = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("failed to read fixture {}: {e}", path.display()));
@@ -56,9 +48,6 @@ fn run_module_filtered(module: &str, names: &[&str], only_listed: bool) {
 
     for case in tests {
         let name = case["name"].as_str().unwrap_or("<unnamed>");
-        if names.contains(&name) != only_listed {
-            continue;
-        }
         let template = case["template"].as_str().expect("template field");
         let expected = case["expected"].as_str().expect("expected field");
         let data = Value::from_serialize(&case["data"])
