@@ -1,5 +1,10 @@
 # rust-mustache-processor
 
+[![Release workflow](https://github.com/agwlvssainokuni/rust-mustache-processor/actions/workflows/release.yml/badge.svg?event=push)](https://github.com/agwlvssainokuni/rust-mustache-processor/actions/workflows/release.yml)
+[![Latest release](https://img.shields.io/github/v/release/agwlvssainokuni/rust-mustache-processor)](https://github.com/agwlvssainokuni/rust-mustache-processor/releases/latest)
+[![Rust 1.85+](https://img.shields.io/badge/Rust-1.85%2B-orange?logo=rust)](https://www.rust-lang.org/)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
 [English](README.en.md)
 
 Rustでゼロから実装したMustacheテンプレートエンジンです。ライブラリ（`mustache_processor`）とCLIツール（`mustache`）の両方として利用できます。
