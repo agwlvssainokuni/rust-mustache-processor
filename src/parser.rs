@@ -271,8 +271,8 @@ fn apply_standalone_trimming(atoms: Vec<Atom>) -> Vec<Item> {
         }
 
         // スタンドアロン行: 前後の空白と改行を出力から除去する。
-        for i in start..end {
-            if let Item::Text { content, newline } = &mut items[i] {
+        for item in &mut items[start..end] {
+            if let Item::Text { content, newline } = item {
                 content.clear();
                 *newline = None;
             }

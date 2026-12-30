@@ -208,8 +208,7 @@ mod tests {
             ];
             leaf.prop_recursive(3, 20, 5, |inner| {
                 prop_oneof![
-                    prop::collection::vec(inner.clone(), 0..5)
-                        .prop_map(|v| serde_json::Value::Array(v)),
+                    prop::collection::vec(inner.clone(), 0..5).prop_map(serde_json::Value::Array),
                     prop::collection::vec(("[a-z]{1,6}", inner), 0..5).prop_map(|entries| {
                         serde_json::Value::Object(entries.into_iter().collect())
                     }),
